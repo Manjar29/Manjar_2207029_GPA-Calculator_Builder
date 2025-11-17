@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns:fx="http://javafx.com/fxml" fx:controller="controller.HomeController">
+    <top>
+        <Label text="Welcome to GPA Calculator Builder" styleClass="header-label" BorderPane.alignment="CENTER" />
+    </top>
+    <center>
+        <VBox alignment="CENTER" spacing="20">
+            <Label text="This application helps you calculate your GPA by adding courses and grades." styleClass="welcome-label" />
+            <Button text="Start GPA Calculator" fx:id="startButton" onAction="#handleStart" styleClass="start-button" />
+        </VBox>
+    </center>
+</BorderPane>
