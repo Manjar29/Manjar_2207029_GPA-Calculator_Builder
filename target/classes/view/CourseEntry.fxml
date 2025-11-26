@@ -4,7 +4,10 @@
 
 <BorderPane xmlns:fx="http://javafx.com/fxml" fx:controller="controller.CourseEntryController">
     <top>
-        <Label text="Course Entry" styleClass="header-label" BorderPane.alignment="CENTER" />
+        <VBox alignment="CENTER" spacing="5">
+            <Label text="Course Entry" styleClass="header-label" BorderPane.alignment="CENTER" />
+            <Label fx:id="dbStatusLabel" text="Database: Connected" style="-fx-font-size: 12px; -fx-text-fill: green;" />
+        </VBox>
     </top>
     <center>
         <VBox spacing="20" alignment="CENTER">
@@ -30,8 +33,13 @@
                 <Button text="Add Course" fx:id="addCourseButton" onAction="#handleAddCourse" />
                 <Button text="Delete Selected" fx:id="deleteButton" onAction="#handleDeleteCourse" />
                 <Button text="Reset" fx:id="resetButton" onAction="#handleReset" />
+                <Button text="Reload from DB" fx:id="reloadButton" onAction="#handleReload" />
             </HBox>
             <TableView fx:id="courseTable" prefHeight="200" />
+            <HBox spacing="15" alignment="CENTER">
+                <Button text="Export JSON" fx:id="exportJSONButton" onAction="#handleExportJSON" />
+                <Button text="Import JSON" fx:id="importJSONButton" onAction="#handleImportJSON" />
+            </HBox>
             <Button text="Calculate GPA" fx:id="calculateGPAButton" onAction="#handleCalculateGPA" disable="true" />
         </VBox>
     </center>

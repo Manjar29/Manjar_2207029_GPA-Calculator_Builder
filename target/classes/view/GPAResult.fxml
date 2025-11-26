@@ -10,6 +10,7 @@
         <VBox spacing="20" alignment="CENTER">
             <TableView fx:id="resultTable" prefHeight="200" />
             <Label fx:id="gpaLabel" text="GPA: " styleClass="gpa-label" />
+            <Button fx:id="backButton" text="Back to Course Entry" onAction="#handleBack" />
         </VBox>
     </center>
 </BorderPane>

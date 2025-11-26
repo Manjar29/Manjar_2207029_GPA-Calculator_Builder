@@ -1,7 +1,14 @@
 controller\HomeController.class
-model\Course.class
-model\GPACalculator.class
+model\CourseDataManager.class
+model\CourseDataManager$DataChangeType.class
+util\JSONUtil$1.class
+util\JSONUtil.class
 app\Main.class
-controller\CourseEntryController.class
+database\DatabaseService.class
 app\Launcher.class
 controller\GPAResultController.class
+model\Course.class
+model\GPACalculator.class
+model\CourseDataManager$CourseDataObserver.class
+controller\CourseEntryController.class
+util\JSONUtil$2.class

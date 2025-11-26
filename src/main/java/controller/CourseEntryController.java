@@ -1,7 +1,6 @@
 package controller;
 
 import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
@@ -9,13 +8,18 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import model.Course;
-import controller.GPAResultController;
+import model.CourseDataManager;
+import model.CourseDataManager.CourseDataObserver;
+import model.CourseDataManager.DataChangeType;
+import util.JSONUtil;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
-public class CourseEntryController {
+public class CourseEntryController implements CourseDataObserver {
     @FXML private TextField courseNameField;
     @FXML private TextField courseCodeField;
     @FXML private TextField courseCreditField;
@@ -28,13 +32,23 @@ public class CourseEntryController {
     @FXML private Button addCourseButton;
     @FXML private Button deleteButton;
     @FXML private Button resetButton;
+    @FXML private Button exportJSONButton;
+    @FXML private Button importJSONButton;
+    @FXML private Button reloadButton;
+    @FXML private Label dbStatusLabel;
 
-    private ObservableList<Course> courseList = FXCollections.observableArrayList();
+    private CourseDataManager dataManager;
 
     @FXML
     public void initialize() {
+        // Initialize data manager and register as observer
+        dataManager = CourseDataManager.getInstance();
+        dataManager.addObserver(this);
+        
         gradeComboBox.setItems(FXCollections.observableArrayList("A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "F"));
-        courseTable.setItems(courseList);
+        
+        // Bind table to observable list from data manager
+        courseTable.setItems(dataManager.getCourses());
         
         // Setup table columns
         TableColumn<Course, String> nameCol = new TableColumn<>("Course Name");
@@ -63,7 +77,24 @@ public class CourseEntryController {
         
         courseTable.getColumns().addAll(nameCol, codeCol, creditCol, teacher1Col, teacher2Col, gradeCol);
         
+        // Add listener to target credits field
+        targetCreditsField.textProperty().addListener((observable, oldValue, newValue) -> {
+            updateCalculateButtonState();
+        });
+        
+        // Add listener to current session courses list to update button state
+        dataManager.getCurrentSessionCourses().addListener((javafx.collections.ListChangeListener.Change<? extends Course> c) -> {
+            updateCalculateButtonState();
+        });
+        
         updateCalculateButtonState();
+        updateDatabaseStatus();
+        
+        // Show loaded courses count
+        int loadedCount = dataManager.getCourses().size();
+        if (loadedCount > 0) {
+            showAlert("Loaded " + loadedCount + " course(s) from database");
+        }
     }
 
     @FXML
@@ -85,18 +116,27 @@ public class CourseEntryController {
             showAlert("Course credit must be a number.");
             return;
         }
-        courseList.add(new Course(name, code, credit, teacher1, teacher2, grade));
-        showAlert("Course added successfully!");
-        updateCalculateButtonState();
-        clearFields();
+        Course newCourse = new Course(name, code, credit, teacher1, teacher2, grade);
+        if (dataManager.addCourse(newCourse)) {
+            showAlert("✓ Course saved to database!\nID: " + newCourse.getId() + "\nTotal courses: " + dataManager.getCourses().size());
+            clearFields();
+            updateDatabaseStatus();
+        } else {
+            showAlert("✗ Failed to add course to database.");
+        }
     }
 
     @FXML
     private void handleDeleteCourse(ActionEvent event) {
         Course selectedCourse = courseTable.getSelectionModel().getSelectedItem();
         if (selectedCourse != null) {
-            courseList.remove(selectedCourse);
-            updateCalculateButtonState();
+            int deletedId = selectedCourse.getId();
+            if (dataManager.deleteCourse(selectedCourse)) {
+                showAlert("✓ Course deleted from database!\nDeleted ID: " + deletedId + "\nRemaining: " + dataManager.getCourses().size());
+                updateDatabaseStatus();
+            } else {
+                showAlert("✗ Failed to delete course from database.");
+            }
         } else {
             showAlert("Please select a course to delete.");
         }
@@ -104,27 +144,83 @@ public class CourseEntryController {
 
     @FXML
     private void handleReset(ActionEvent event) {
-        courseList.clear();
-        clearFields();
-        updateCalculateButtonState();
+        int courseCount = dataManager.getCourses().size();
+        if (courseCount == 0) {
+            showAlert("Database is already empty!");
+            return;
+        }
+        if (dataManager.deleteAllCourses()) {
+            clearFields();
+            showAlert("✓ Database cleared!\nDeleted " + courseCount + " course(s)");
+            updateDatabaseStatus();
+        } else {
+            showAlert("✗ Failed to clear courses from database.");
+        }
+    }
+
+    @FXML
+    private void handleReload(ActionEvent event) {
+        int beforeCount = dataManager.getCourses().size();
+        dataManager.reloadFromDatabase();
+        int afterCount = dataManager.getCourses().size();
+        showAlert("✓ Reloaded from database!\nBefore: " + beforeCount + " courses\nAfter: " + afterCount + " courses");
+        updateDatabaseStatus();
     }
 
     @FXML
     private void handleCalculateGPA(ActionEvent event) {
         try {
             Stage stage = (Stage) calculateGPAButton.getScene().getWindow();
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("/view/GPAResult.fxml"));
-            Parent root = loader.load();
-            GPAResultController resultController = loader.getController();
-            resultController.setCourses(new ArrayList<>(courseList));
+            Parent root = FXMLLoader.load(getClass().getResource("/view/GPAResult.fxml"));
             stage.setScene(new Scene(root, 800, 600));
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
 
+    @FXML
+    private void handleExportJSON(ActionEvent event) {
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("Export Courses to JSON");
+        fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON Files", "*.json"));
+        fileChooser.setInitialFileName("courses.json");
+        Stage stage = (Stage) exportJSONButton.getScene().getWindow();
+        File file = fileChooser.showSaveDialog(stage);
+        if (file != null) {
+            if (JSONUtil.exportToJSON(new ArrayList<>(dataManager.getCourses()), file.getAbsolutePath())) {
+                showAlert("Courses exported successfully!");
+            } else {
+                showAlert("Failed to export courses.");
+            }
+        }
+    }
+
+    @FXML
+    private void handleImportJSON(ActionEvent event) {
+        FileChooser fileChooser = new FileChooser();
+        fileChooser.setTitle("Import Courses from JSON");
+        fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("JSON Files", "*.json"));
+        Stage stage = (Stage) importJSONButton.getScene().getWindow();
+        File file = fileChooser.showOpenDialog(stage);
+        if (file != null) {
+            List<Course> importedCourses = JSONUtil.importFromJSON(file.getAbsolutePath());
+            if (importedCourses != null) {
+                int successCount = 0;
+                for (Course course : importedCourses) {
+                    if (dataManager.addCourse(course)) {
+                        successCount++;
+                    }
+                }
+                showAlert("Imported " + successCount + " of " + importedCourses.size() + " courses successfully!");
+            } else {
+                showAlert("Failed to import courses from JSON.");
+            }
+        }
+    }
+
     private void updateCalculateButtonState() {
-        int totalCredits = courseList.stream().mapToInt(Course::getCourseCredit).sum();
+        // Only count courses added in current session
+        int totalCredits = dataManager.getCurrentSessionCourses().stream().mapToInt(Course::getCourseCredit).sum();
         int targetCredits = 15; // default
         try {
             targetCredits = Integer.parseInt(targetCreditsField.getText());
@@ -147,5 +243,26 @@ public class CourseEntryController {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setContentText(message);
         alert.showAndWait();
+    }
+
+    private void updateDatabaseStatus() {
+        int totalCount = dataManager.getCourses().size();
+        int sessionCount = dataManager.getCurrentSessionCourses().size();
+        dbStatusLabel.setText("Database: " + totalCount + " total | Session: " + sessionCount + " for GPA");
+        dbStatusLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + (totalCount > 0 ? "green" : "orange") + ";");
+    }
+
+    // Implement CourseDataObserver interface
+    @Override
+    public void onDataChanged(DataChangeType changeType, Course affectedCourse) {
+        // Update UI when data changes (already handled by ObservableList binding)
+        javafx.application.Platform.runLater(() -> {
+            updateCalculateButtonState();
+            updateDatabaseStatus();
+        });
+        
+        // Log the change for debugging
+        System.out.println("Data changed: " + changeType + 
+            (affectedCourse != null ? " - Course: " + affectedCourse.getCourseName() : ""));
     }
 }

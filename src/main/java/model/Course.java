@@ -1,6 +1,7 @@
 package model;
 
 public class Course {
+    private int id;
     private String courseName;
     private String courseCode;
     private int courseCredit;
@@ -17,6 +18,7 @@ public class Course {
         this.grade = grade;
     }
 
+    public int getId() { return id; }
     public String getCourseName() { return courseName; }
     public String getCourseCode() { return courseCode; }
     public int getCourseCredit() { return courseCredit; }
@@ -24,6 +26,7 @@ public class Course {
     public String getTeacher2Name() { return teacher2Name; }
     public String getGrade() { return grade; }
 
+    public void setId(int id) { this.id = id; }
     public void setCourseName(String courseName) { this.courseName = courseName; }
     public void setCourseCode(String courseCode) { this.courseCode = courseCode; }
     public void setCourseCredit(int courseCredit) { this.courseCredit = courseCredit; }
